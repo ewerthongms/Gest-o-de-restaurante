@@ -1,4 +1,5 @@
 node_modules/
-server/db.json
+restaurante/server/db.json
+restaurante/server/historico.json
 .env
 dist/

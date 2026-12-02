@@ -12,20 +12,20 @@ function Card({ cat, onAdd }) {
 
   return (
     <div className="caixa" id={cat.id}>
-      <img src={`/img/${cat.img}`} alt={cat.titulo} />
+      <img src={`/img/${cat.img}`} alt={cat.titulo} loading="lazy" />
       <h2>{cat.titulo}</h2>
       <p className="preco">{brl(opcao.preco)}</p>
-      <select className="options-card" value={opcaoId} onChange={(e) => setOpcaoId(e.target.value)}>
+      <select aria-label={`Escolha uma opção de ${cat.titulo}`} className="options-card" value={opcaoId} onChange={(e) => setOpcaoId(e.target.value)}>
         {cat.opcoes.map((o) => (
           <option key={o.id} value={o.id}>{o.nome} — {brl(o.preco)}</option>
         ))}
       </select>
       <div className="pedido-row">
         <input
-          type="number" className="qty-input" min="1" max="99" value={qtd}
+          type="number" aria-label={`Quantidade de ${opcao.nome}`} className="qty-input" min="1" max="99" value={qtd}
           onChange={(e) => setQtd(Math.max(1, Number(e.target.value) || 1))}
         />
-        <button className="btn-add" onClick={() => onAdd(opcao, qtd)}>+ Adicionar</button>
+        <button className="btn-add" type="button" onClick={() => onAdd(opcao, qtd)}>+ Adicionar</button>
       </div>
     </div>
   );
@@ -33,17 +33,16 @@ function Card({ cat, onAdd }) {
 
 export default function Cardapio() {
   useCss(css);
-  const { add, count, setMesa } = useCart();
+  const { add, count, mesa, mesaValidada, definirMesaPeloQr } = useCart();
   const [params] = useSearchParams();
   const [busca, setBusca] = useState("");
   const [toast, setToast] = useState("");
   const timer = useRef();
 
-  // QR code da mesa: /cardapio?mesa=5
   useEffect(() => {
     const m = params.get("mesa");
-    if (m) setMesa(m);
-  }, [params, setMesa]);
+    if (m !== null) definirMesaPeloQr(m);
+  }, [params, definirMesaPeloQr]);
 
   function adicionar(opcao, qtd) {
     add(opcao, qtd);
@@ -57,22 +56,33 @@ export default function Cardapio() {
     (c) => !termo || c.titulo.toLowerCase().includes(termo) || c.opcoes.some((o) => o.nome.toLowerCase().includes(termo))
   );
 
+  if (!mesaValidada) {
+    return (
+      <main className="mesa-aviso">
+        <h1>Escaneie o QR Code da sua mesa</h1>
+        <p>O QR Code identifica sua mesa e é necessário para fazer o pedido.</p>
+      </main>
+    );
+  }
+
   return (
     <>
       <wrapper id="pai">
        <Link to="/pagamento" className="carrinho visivel" id="carrinho-btn">
-          <img src="/img/comprar-online.png" alt="icone-carrinho" className="carrinho-img" />
+          <img src="/img/comprar-online.png" alt="" className="carrinho-img" />
+          <span className="sr-only">Abrir carrinho</span>
           <span className="carrinho-label"></span>
           <span className="carrinho-badge" id="carrinho-count">{count}</span>
         </Link>
 
         <nav id="browser">
-          <button className="menu-buttons" type="button" id="menu-lateral">☰</button>
           <input id="researcher" type="search" placeholder="Pesquisar" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </nav>
 
+        <p className="mesa-atual">Pedido para a Mesa {mesa}</p>
+
         <section id="div-img">
-          <img src="/img/A preferida.jpg" id="Logo-img" alt="logo" />
+          <img src="/img/A preferida.jpg" id="Logo-img" alt="Logo A Preferida" />
         </section>
 
         <main id="menu">

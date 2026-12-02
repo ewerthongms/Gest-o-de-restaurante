@@ -2,24 +2,39 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { brl } from "../data/produtos.js";
 import { useCart } from "../store/CartContext.jsx";
-import { criarPedido } from "../store/pedidos.js";
 import useCss from "../useCss.js";
 import css from "../styles/pagamento.css?inline";
 
 export default function Pagamento() {
   useCss(css);
-  const { itens, mesa, setMesa, setQtd, limpar, total } = useCart();
+  const { itens, mesa, mesaValidada, setQtd, encerrarAtendimento, total } = useCart();
   const [nome, setNome] = useState("");
   const [enviado, setEnviado] = useState(null);
+  const [erro, setErro] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
-  const pronto = itens.length > 0 && nome.trim() && String(mesa).trim();
+  const pronto = mesaValidada && itens.length > 0 && nome.trim() && String(mesa).trim();
 
   // TEMPORÁRIO: simula a aprovação do pagamento.
   // Depois, quem cria o pedido como "pago" é o webhook do gateway, no backend.
-  function simularPagamento() {
-    const pedido = criarPedido({ mesa: String(mesa).trim(), cliente: nome.trim(), itens, total });
-    limpar();
-    setEnviado(pedido);
+  async function simularPagamento() {
+    setErro("");
+    setEnviando(true);
+    try {
+      const resposta = await fetch("/api/pedidos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mesa: String(mesa).trim(), cliente: nome.trim(), itens }),
+      });
+      const dados = await resposta.json();
+      if (!resposta.ok) throw new Error(dados.erro || "Não foi possível enviar o pedido.");
+      encerrarAtendimento();
+      setEnviado(dados);
+    } catch (e) {
+      setErro(e.message || "Não foi possível conectar ao servidor.");
+    } finally {
+      setEnviando(false);
+    }
   }
 
   if (enviado) {
@@ -34,6 +49,19 @@ export default function Pagamento() {
           </Link>
         </div>
       </div>
+    );
+  }
+
+  if (!mesaValidada) {
+    return (
+      <main className="checkout" style={{ display: "block", textAlign: "center" }}>
+        <div className="card">
+          <div className="card-title">Escaneie o QR Code da mesa antes de pedir</div>
+          <Link to="/cardapio" className="btn-pay" style={{ textDecoration: "none", justifyContent: "center" }}>
+            Voltar ao cardápio
+          </Link>
+        </div>
+      </main>
     );
   }
 
@@ -54,8 +82,8 @@ export default function Pagamento() {
                 <input id="nome" type="text" placeholder="Como devemos te chamar?" value={nome} onChange={(e) => setNome(e.target.value)} />
               </div>
               <div className="form-group">
-                <label htmlFor="mesa">Mesa</label>
-                <input id="mesa" type="text" placeholder="Nº da mesa" value={mesa} onChange={(e) => setMesa(e.target.value)} />
+                <label htmlFor="mesa">Mesa identificada pelo QR Code</label>
+                <input id="mesa" type="text" value={mesa} readOnly />
               </div>
             </div>
 
@@ -65,9 +93,10 @@ export default function Pagamento() {
               <div className="pix-placeholder">O QR Code Pix será gerado aqui pelo gateway de pagamento (a integrar).</div>
             </div>
 
-            <button className="btn-pay" type="button" disabled={!pronto} onClick={simularPagamento}
-              style={!pronto ? { opacity: 0.5, cursor: "not-allowed" } : undefined}>
-              Simular pagamento aprovado
+            {erro && <p role="alert" className="pix-placeholder">{erro}</p>}
+            <button className="btn-pay" type="button" disabled={!pronto || enviando} onClick={simularPagamento}
+              style={!pronto || enviando ? { opacity: 0.5, cursor: "not-allowed" } : undefined}>
+              {enviando ? "Enviando pedido…" : "Simular pagamento aprovado"}
             </button>
           </div>
         </div>
